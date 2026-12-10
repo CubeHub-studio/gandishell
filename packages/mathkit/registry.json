@@ -1,0 +1,9 @@
+{
+  "name": "Math Toolkit",
+  "desc": "Additional safe numeric operations.",
+  "id": "mathkit",
+  "dependencies": [],
+  "urldependencies": [],
+  "main": "main.js",
+  "version": "1.0.0"
+}
