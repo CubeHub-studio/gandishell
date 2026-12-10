@@ -2,7 +2,7 @@
   "use strict";
 
   const { BlockType, ArgumentType, extensions } = Scratch;
-  const VERSION = "0.6.0";
+  const VERSION = "0.7.0";
 
   class GandiShell {
     constructor() {
@@ -223,9 +223,13 @@
       const text = String(args.TEXT == null ? "" : args.TEXT);
       const requestedLine = Math.floor(Number(args.LINE));
       const lineNumber = Number.isFinite(requestedLine) ? Math.max(1, requestedLine) : 1;
-      const additions = text.split(/\r?\n/).map((line) => ({ text: line, color: "white" }));
-      const index = Math.min(this.outputLines.length, lineNumber - 1);
-      this.outputLines.splice(index, 0, ...additions);
+      const replacements = text.split(/\r?\n/).map((line) => ({ text: line, color: "white" }));
+      const index = lineNumber - 1;
+      if (index < this.outputLines.length) {
+        this.outputLines.splice(index, 1, ...replacements);
+      } else {
+        this.outputLines.push(...replacements);
+      }
       this.lastOutput = text;
       this.renderOutput();
     }
@@ -482,7 +486,10 @@
       for (const item of this.outputLines) {
         const line = document.createElement("div");
         line.textContent = item.text;
-        line.style.color = this.normalizeOutputColor(item.color);
+        // Use an important inline declaration so host-editor styles cannot
+        // override the selected terminal text color.
+        line.style.setProperty("color", this.normalizeOutputColor(item.color), "important");
+        line.setAttribute("data-gandishell-color", String(item.color || "white").toLowerCase());
         this.outputElement.appendChild(line);
       }
       this.outputElement.scrollTop = this.outputElement.scrollHeight;
