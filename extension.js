@@ -2,7 +2,7 @@
   "use strict";
 
   const { BlockType, ArgumentType, extensions } = Scratch;
-  const VERSION = "1.1.0";
+  const VERSION = "1.2.0";
 
   class GandiShell {
     constructor() {
