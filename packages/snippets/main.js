@@ -1,0 +1,3 @@
+api.registerCommand("lorem","Generate placeholder text: lorem [word-count]",a=>{const w="Lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incididunt ut labore et dolore magna aliqua".split(" "),n=Math.max(1,Math.min(200,Math.floor(Number(a[0]||20))));return Array.from({length:n},(_,i)=>w[i%w.length]).join(" ");});
+api.registerCommand("bulletlist","Format pipe-separated items as bullets",a=>a.join(" ").split("|").map(x=>x.trim()).filter(Boolean).map(x=>"• "+x).join("\n"));
+api.registerCommand("numberlist","Format pipe-separated items as a numbered list",a=>a.join(" ").split("|").map(x=>x.trim()).filter(Boolean).map((x,i)=>(i+1)+". "+x).join("\n"));
