@@ -6,9 +6,9 @@ A small command interpreter for Gandi IDE. GandiShell adds a terminal-style comm
 
 1. Open a project in Gandi IDE.
 2. Open the **Extensions** tab and choose the custom extension option.
-3. Load this file using its raw GitHub URL:
+3. Load this file using its GitHub URL:
 
-   `https://raw.githubusercontent.com/CubeHub-studio/gandishell/main/extension.js`
+   `https://cubehub-studio.github.io/gandishell/extension.js`
 
 4. The **GandiShell** category should appear in the block palette.
 
