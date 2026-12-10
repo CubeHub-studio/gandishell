@@ -1,0 +1,9 @@
+{
+  "name": "Randomizer",
+  "desc": "Dice, coin flips, and random selection.",
+  "id": "randomizer",
+  "dependencies": [],
+  "urldependencies": [],
+  "main": "main.js",
+  "version": "1.0.0"
+}
