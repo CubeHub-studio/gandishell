@@ -1,0 +1,9 @@
+{
+  "name": "JSON Toolkit",
+  "desc": "Validate, format, and compact JSON text.",
+  "id": "jsonkit",
+  "dependencies": [],
+  "urldependencies": [],
+  "main": "main.js",
+  "version": "1.0.0"
+}
