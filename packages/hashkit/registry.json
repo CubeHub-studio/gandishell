@@ -1,0 +1,9 @@
+{
+  "name": "Hash Toolkit",
+  "desc": "Generate a deterministic non-cryptographic text hash.",
+  "id": "hashkit",
+  "dependencies": [],
+  "urldependencies": [],
+  "main": "main.js",
+  "version": "1.0.0"
+}
