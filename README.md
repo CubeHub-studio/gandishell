@@ -1,48 +1,46 @@
 # GandiShell
 
-A small command interpreter for Gandi IDE. GandiShell adds a terminal-style command system through Gandi extension blocks and a simple prompt-based terminal launcher.
+A command interpreter and in-project terminal panel for Gandi IDE.
 
 ## Install in Gandi
 
 1. Open a project in Gandi IDE.
-2. Open the **Extensions** tab and choose the custom extension option.
-3. Load this file using its GitHub URL:
+2. Open **Extensions** and choose the custom extension option.
+3. Load this URL:
 
-   `https://cubehub-studio.github.io/gandishell/extension.js`
+   `https://raw.githubusercontent.com/CubeHub-studio/gandishell/main/extension.js`
 
-4. The **GandiShell** category should appear in the block palette.
+4. The **GandiShell** category should appear.
 
-## First run
+## Use
 
-Click **Open GandiShell** in the extension category and enter:
+Click **Show terminal** in the extension category, or run the **show terminal** block. Enter a command in the panel and press Enter. Use **Hide terminal** to close the panel; the **Show terminal** block opens it again.
 
-```text
-help
-```
+The **when terminal input received** hat runs whenever a non-empty line is submitted in the terminal or through the **run terminal command** block. The **last input** reporter returns the exact submitted line.
 
-You can also run commands from a script with **run terminal command [COMMAND]**, then read the result using **terminal output**.
-
-## Included commands
+## Commands
 
 | Command | Purpose |
 | --- | --- |
-| `help` | List available commands |
+| `help` | List commands |
 | `echo <text>` | Print text |
-| `clear` | Clear stored terminal output |
-| `version` | Show the extension version |
-| `time` | Show the local date and time |
+| `clear` | Clear terminal output |
+| `version` | Show version |
+| `time` | Show local date and time |
 | `history` | Show recent commands |
 | `set <name> <value>` | Store a shell variable |
 | `get <name>` | Read a shell variable |
 | `vars` | List shell variables |
 
-## Current limitations
+GandiShell has its own command parser. It handles every submitted line itself and displays a clear "Command not found" message for commands it does not implement. It does not pass unknown commands to the host operating system.
 
-- This is a simulated shell inside Gandi, not Windows, Linux, or an operating-system terminal.
+## Limitations
+
+- This is a simulated shell inside Gandi, not a Windows, Linux, or operating-system terminal.
 - It cannot execute system commands or access arbitrary files on your computer.
-- Variables and command history are kept in the extension instance and are not persistent across project reloads.
-- The first terminal interface uses browser prompt/alert dialogs. A dedicated terminal panel and virtual filesystem are planned for later versions.
+- Variables and history are stored in the extension instance and reset when the project is reloaded.
+- The terminal panel requires the extension environment to permit page UI access. If Gandi loads the extension in a restricted sandbox, the panel may be unavailable.
 
 ## Development
 
-The extension is currently self-contained in `extension.js` so Gandi can load it directly from a single URL. Keep the runtime dependency-free.
+The extension is self-contained in `extension.js` and has no external package dependencies.
