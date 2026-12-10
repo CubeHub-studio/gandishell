@@ -1,0 +1,9 @@
+{
+  "name": "Text Statistics",
+  "desc": "Count characters, lines, vowels, and consonants.",
+  "id": "stats",
+  "dependencies": [],
+  "urldependencies": [],
+  "main": "main.js",
+  "version": "1.0.0"
+}
