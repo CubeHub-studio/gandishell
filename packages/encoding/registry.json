@@ -1,0 +1,9 @@
+{
+  "name": "Encoding Tools",
+  "desc": "Encode and decode URL and Base64 text.",
+  "id": "encoding",
+  "dependencies": [],
+  "urldependencies": [],
+  "main": "main.js",
+  "version": "1.0.0"
+}
