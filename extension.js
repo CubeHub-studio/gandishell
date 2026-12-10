@@ -2,7 +2,7 @@
   "use strict";
 
   const { BlockType, ArgumentType, extensions } = Scratch;
-  const VERSION = "0.3.0";
+  const VERSION = "0.4.0";
 
   class GandiShell {
     constructor() {
@@ -16,6 +16,10 @@
       this.outputElement = null;
       this.inputElement = null;
       this.styleElement = null;
+      this.terminalWidth = 560;
+      this.terminalHeight = 390;
+      this.terminalX = null;
+      this.terminalY = null;
     }
 
     getInfo() {
@@ -39,6 +43,14 @@
             arguments: {
               NAME: { type: ArgumentType.STRING, defaultValue: "greet" },
               DESCRIPTION: { type: ArgumentType.STRING, defaultValue: "Displays a greeting" }
+            }
+          },
+          {
+            opcode: "removeCommand",
+            blockType: BlockType.COMMAND,
+            text: "remove command [NAME]",
+            arguments: {
+              NAME: { type: ArgumentType.STRING, defaultValue: "greet" }
             }
           },
           {
@@ -94,6 +106,24 @@
             text: "hide terminal"
           },
           {
+            opcode: "moveTerminal",
+            blockType: BlockType.COMMAND,
+            text: "move terminal to x [X] y [Y]",
+            arguments: {
+              X: { type: ArgumentType.NUMBER, defaultValue: 40 },
+              Y: { type: ArgumentType.NUMBER, defaultValue: 40 }
+            }
+          },
+          {
+            opcode: "resizeTerminal",
+            blockType: BlockType.COMMAND,
+            text: "resize terminal to width [WIDTH] height [HEIGHT]",
+            arguments: {
+              WIDTH: { type: ArgumentType.NUMBER, defaultValue: 560 },
+              HEIGHT: { type: ArgumentType.NUMBER, defaultValue: 390 }
+            }
+          },
+          {
             opcode: "getVersion",
             blockType: BlockType.REPORTER,
             text: "GandiShell version"
@@ -117,6 +147,17 @@
       }
       this.customCommands[name] = description;
       this.lastOutput = "Created command: " + name + " — " + description;
+      this.writeOutput(this.lastOutput);
+    }
+
+    removeCommand(args) {
+      const name = String(args.NAME == null ? "" : args.NAME).trim().toLowerCase();
+      if (!name) this.lastOutput = "A command name is required.";
+      else if (!Object.prototype.hasOwnProperty.call(this.customCommands, name)) this.lastOutput = "Custom command not found: " + name;
+      else {
+        delete this.customCommands[name];
+        this.lastOutput = "Removed command: " + name;
+      }
       this.writeOutput(this.lastOutput);
     }
 
@@ -158,6 +199,36 @@
       this.hideTerminal();
     }
 
+    moveTerminal(args) {
+      const x = Number(args.X), y = Number(args.Y);
+      if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+      this.terminalX = Math.max(0, Math.round(x));
+      this.terminalY = Math.max(0, Math.round(y));
+      this.applyTerminalGeometry();
+    }
+
+    resizeTerminal(args) {
+      const width = Number(args.WIDTH), height = Number(args.HEIGHT);
+      if (!Number.isFinite(width) || !Number.isFinite(height)) return;
+      this.terminalWidth = Math.max(280, Math.min(1600, Math.round(width)));
+      this.terminalHeight = Math.max(180, Math.min(1200, Math.round(height)));
+      this.applyTerminalGeometry();
+    }
+
+    applyTerminalGeometry() {
+      if (!this.panel) return;
+      this.panel.style.width = Math.min(this.terminalWidth, Math.max(280, window.innerWidth)) + "px";
+      this.panel.style.height = Math.min(this.terminalHeight, Math.max(180, window.innerHeight)) + "px";
+      if (this.terminalX !== null) {
+        this.panel.style.left = Math.min(this.terminalX, Math.max(0, window.innerWidth - this.panel.offsetWidth)) + "px";
+        this.panel.style.right = "auto";
+      }
+      if (this.terminalY !== null) {
+        this.panel.style.top = Math.min(this.terminalY, Math.max(0, window.innerHeight - this.panel.offsetHeight)) + "px";
+        this.panel.style.bottom = "auto";
+      }
+    }
+
     getVersion() {
       return VERSION;
     }
@@ -188,7 +259,8 @@
         ".gandishell-form{display:flex;gap:8px;padding:10px;border-top:1px solid #34485d}",
         ".gandishell-prompt{color:#8fc7ff;align-self:center}",
         ".gandishell-input{min-width:0;flex:1;background:#172333;color:#fff;border:1px solid #52677f;border-radius:5px;padding:8px;font:inherit;outline:none}",
-        ".gandishell-input:focus{border-color:#8fc7ff}"
+        ".gandishell-input:focus{border-color:#8fc7ff}",
+        ".gandishell-resize{position:absolute;right:2px;bottom:2px;width:17px;height:17px;cursor:nwse-resize;touch-action:none;background:linear-gradient(135deg,transparent 45%,#8fc7ff 46%,#8fc7ff 54%,transparent 55%),linear-gradient(135deg,transparent 65%,#8fc7ff 66%,#8fc7ff 74%,transparent 75%);opacity:.8}"
       ].join("\n");
       document.head.appendChild(this.styleElement);
 
@@ -245,8 +317,17 @@
       this.panel.appendChild(header);
       this.panel.appendChild(this.outputElement);
       this.panel.appendChild(form);
+
+      const resizeHandle = document.createElement("div");
+      resizeHandle.className = "gandishell-resize";
+      resizeHandle.setAttribute("role", "separator");
+      resizeHandle.setAttribute("aria-label", "Resize terminal");
+      this.panel.appendChild(resizeHandle);
+
       document.body.appendChild(this.panel);
+      this.applyTerminalGeometry();
       this.makeDraggable(header);
+      this.makeResizable(resizeHandle);
     }
 
     makeDraggable(handle) {
@@ -283,6 +364,29 @@
       });
 
       const stop = () => { dragging = false; };
+      handle.addEventListener("pointerup", stop);
+      handle.addEventListener("pointercancel", stop);
+      handle.addEventListener("lostpointercapture", stop);
+    }
+
+    makeResizable(handle) {
+      let startX = 0, startY = 0, startWidth = 0, startHeight = 0;
+      let resizing = false;
+      handle.addEventListener("pointerdown", (event) => {
+        const rect = this.panel.getBoundingClientRect();
+        resizing = true;
+        startX = event.clientX; startY = event.clientY;
+        startWidth = rect.width; startHeight = rect.height;
+        if (handle.setPointerCapture) handle.setPointerCapture(event.pointerId);
+        event.preventDefault(); event.stopPropagation();
+      });
+      handle.addEventListener("pointermove", (event) => {
+        if (!resizing) return;
+        this.terminalWidth = Math.max(280, Math.min(1600, Math.round(startWidth + event.clientX - startX)));
+        this.terminalHeight = Math.max(180, Math.min(1200, Math.round(startHeight + event.clientY - startY)));
+        this.applyTerminalGeometry();
+      });
+      const stop = () => { resizing = false; };
       handle.addEventListener("pointerup", stop);
       handle.addEventListener("pointercancel", stop);
       handle.addEventListener("lostpointercapture", stop);
