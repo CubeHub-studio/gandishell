@@ -820,7 +820,9 @@
         if (!this.installedPlugins[depId] || force) await this.installPackageFromRegistry(this.getBuiltinPackageRegistry(depId), visited, force);
       }
       for (const depURL of urlDeps) await this.installPackageFromRegistry(new URL(depURL, manifestURL).href, visited, force);
-      const mainURL = new URL(manifest.main, manifestURL).href;
+      const mainURLObject = new URL(manifest.main, manifestURL);
+      if (!["https:", "http:"].includes(mainURLObject.protocol)) throw new Error("The package main file must use HTTP(S).");
+      const mainURL = mainURLObject.href;
       const mainResponse = await fetch(mainURL);
       if (!mainResponse.ok) throw new Error("main.js request failed with HTTP " + mainResponse.status + ".");
       const source = await mainResponse.text();
