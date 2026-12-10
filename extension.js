@@ -2,7 +2,7 @@
   "use strict";
 
   const { BlockType, ArgumentType, extensions } = Scratch;
-  const VERSION = "0.7.0";
+  const VERSION = "0.8.0";
 
   class GandiShell {
     constructor() {
@@ -484,12 +484,18 @@
       if (!this.outputElement || typeof document === "undefined") return;
       this.outputElement.textContent = "";
       for (const item of this.outputLines) {
+        const color = this.normalizeOutputColor(item.color);
         const line = document.createElement("div");
-        line.textContent = item.text;
-        // Use an important inline declaration so host-editor styles cannot
-        // override the selected terminal text color.
-        line.style.setProperty("color", this.normalizeOutputColor(item.color), "important");
+        const text = document.createElement("span");
+        text.textContent = item.text;
+        // Apply the selected color to both the row and its text node wrapper.
+        // Some editor themes set WebKit text fill independently of color.
+        for (const element of [line, text]) {
+          element.style.setProperty("color", color, "important");
+          element.style.setProperty("-webkit-text-fill-color", color, "important");
+        }
         line.setAttribute("data-gandishell-color", String(item.color || "white").toLowerCase());
+        line.appendChild(text);
         this.outputElement.appendChild(line);
       }
       this.outputElement.scrollTop = this.outputElement.scrollHeight;
