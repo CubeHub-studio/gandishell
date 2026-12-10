@@ -26,6 +26,7 @@ Then use the **when a created command is entered** hat to define what happens wh
 
 - **current command name** reports which registered command was entered.
 - **current command arguments** reports the text after the command name.
+- **argument [NUMBER]** returns an individual argument from the most recently executed terminal command. Argument numbering starts at 1; a missing argument returns an empty value. Quoted text counts as one argument.
 - **print [TEXT] to terminal** displays a response in the terminal.
 
 Example setup:
