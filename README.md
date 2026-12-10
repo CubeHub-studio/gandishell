@@ -92,3 +92,70 @@ The custom-command hat runs for every registered custom command. Use the **curre
 - **amount of output lines** reports the current number of lines in the terminal output, including command prompts and blank lines.
 - **insert [TEXT] at [LINE] in output** replaces the contents of the specified 1-based line. If the line number is beyond the current output, the text is appended. Multi-line text replaces that line with multiple lines.
 - **print [TEXT] in [COLOR] to terminal** prints text using the selected color: white, cyan, magenta, blue, red, yellow, or green. The extension applies the selected color to both the output row and its text wrapper, including the WebKit text-fill property used by some editor themes. The color dropdown defaults to white.
+
+## Plugin packages
+
+GandiShell v1.1.0 includes a package manager for adding terminal commands from JavaScript packages.
+
+### Commands
+
+| Command | Purpose |
+| --- | --- |
+| `plugin install <package-id>` | Install from `/packages/<id>/registry.json` in the built-in library |
+| `plugin install -e <registry.json URL>` | Install using a direct URL to a package registry |
+| `plugin purge <package-id>` | Uninstall a package and remove its commands |
+| `plugin upgrade <package-id>` | Re-fetch and reinstall one package |
+| `plugin update` | Re-fetch and reinstall all installed packages |
+
+The `-e` flag is only for `install`. Its URL must point to the package's `registry.json`, not `main.js`.
+
+### Package layout
+
+```text
+/packages/
+  hello/
+    registry.json
+    main.js
+```
+
+### Package registry format
+
+```json
+{
+  "name": "An example!",
+  "desc": "This is an example!",
+  "id": "example",
+  "dependencies": ["example2", "example3"],
+  "urldependencies": ["https://example.org/example4/registry.json"],
+  "main": "main.js",
+  "version": "1.0.0"
+}
+```
+
+- `name`, `id`, and `main` are required. `desc` and `version` are optional.
+- `dependencies` is an optional JSON array of package IDs, resolved from the built-in `/packages/<id>/registry.json` library.
+- `urldependencies` is an optional JSON array of URLs to other package `registry.json` files. Relative URLs resolve against the current registry URL.
+- `main` is the package entry-point JavaScript file, resolved relative to the registry URL.
+- Dependencies install recursively; one operation is limited to 25 distinct packages.
+
+### Package JavaScript API
+
+The package's `main.js` receives an `api` object. Example:
+
+```js
+api.registerCommand("hello", "Print a greeting", (args) => {
+  return "Hello, " + (args.join(" ") || "world") + "!";
+});
+```
+
+Handlers receive an array of parsed arguments and may return a value or a promise. Available methods/properties:
+
+- `api.registerCommand(name, description, handler)`
+- `api.unregisterCommand(name)`
+- `api.print(text, color)`
+- `api.get(name)` and `api.set(name, value)`
+- `api.package` and `api.version`
+
+Installed package records are saved in browser storage and restored when GandiShell starts. Purging a package does not automatically purge its dependencies.
+
+**Security:** package `main.js` files execute as JavaScript in the Gandi IDE page context, not in an isolated sandbox. Only install packages from sources you trust.
