@@ -2,14 +2,16 @@
   "use strict";
 
   const { BlockType, ArgumentType, extensions } = Scratch;
-  const VERSION = "0.2.1";
+  const VERSION = "0.3.0";
 
   class GandiShell {
     constructor() {
       this.lastOutput = "";
-      this.lastInputValue = "";
       this.history = [];
       this.variables = Object.create(null);
+      this.customCommands = Object.create(null);
+      this.currentCustomCommand = "";
+      this.currentCustomArguments = "";
       this.panel = null;
       this.outputElement = null;
       this.inputElement = null;
@@ -31,14 +33,36 @@
           },
           "---",
           {
-            opcode: "whenTerminalInputReceived",
-            blockType: BlockType.HAT,
-            text: "when terminal input received"
+            opcode: "createCommand",
+            blockType: BlockType.COMMAND,
+            text: "create command [NAME] description [DESCRIPTION]",
+            arguments: {
+              NAME: { type: ArgumentType.STRING, defaultValue: "greet" },
+              DESCRIPTION: { type: ArgumentType.STRING, defaultValue: "Displays a greeting" }
+            }
           },
           {
-            opcode: "lastInput",
+            opcode: "whenCustomCommand",
+            blockType: BlockType.HAT,
+            text: "when a created command is entered"
+          },
+          {
+            opcode: "currentCommand",
             blockType: BlockType.REPORTER,
-            text: "last input"
+            text: "current command name"
+          },
+          {
+            opcode: "currentArguments",
+            blockType: BlockType.REPORTER,
+            text: "current command arguments"
+          },
+          {
+            opcode: "printToTerminal",
+            blockType: BlockType.COMMAND,
+            text: "print [TEXT] to terminal",
+            arguments: {
+              TEXT: { type: ArgumentType.STRING, defaultValue: "Hello!" }
+            }
           },
           "---",
           {
@@ -46,10 +70,7 @@
             blockType: BlockType.COMMAND,
             text: "run terminal command [COMMAND]",
             arguments: {
-              COMMAND: {
-                type: ArgumentType.STRING,
-                defaultValue: "help"
-              }
+              COMMAND: { type: ArgumentType.STRING, defaultValue: "help" }
             }
           },
           {
@@ -81,10 +102,38 @@
       };
     }
 
-    whenTerminalInputReceived() {}
+    createCommand(args) {
+      const name = String(args.NAME == null ? "" : args.NAME).trim().toLowerCase();
+      const description = String(args.DESCRIPTION == null ? "" : args.DESCRIPTION).trim();
+      if (!name || !description) {
+        this.lastOutput = "A command name and description are both required.";
+        this.writeOutput(this.lastOutput);
+        return;
+      }
+      if (!/^[a-z0-9_-]+$/.test(name)) {
+        this.lastOutput = "Command names can contain only letters, numbers, hyphens, and underscores.";
+        this.writeOutput(this.lastOutput);
+        return;
+      }
+      this.customCommands[name] = description;
+      this.lastOutput = "Created command: " + name + " — " + description;
+      this.writeOutput(this.lastOutput);
+    }
 
-    lastInput() {
-      return this.lastInputValue;
+    whenCustomCommand() {}
+
+    currentCommand() {
+      return this.currentCustomCommand;
+    }
+
+    currentArguments() {
+      return this.currentCustomArguments;
+    }
+
+    printToTerminal(args) {
+      const text = String(args.TEXT == null ? "" : args.TEXT);
+      this.lastOutput = text;
+      this.writeOutput(text);
     }
 
     runCommand(args) {
@@ -115,10 +164,9 @@
 
     showTerminal() {
       if (typeof document === "undefined" || !document.body) {
-        this.lastOutput = "Terminal panel unavailable: this extension needs access to the page UI.";
+        this.lastOutput = "Terminal panel unavailable in this extension environment.";
         return;
       }
-
       this.createTerminal();
       this.panel.style.display = "flex";
       if (this.inputElement) this.inputElement.focus();
@@ -134,7 +182,7 @@
       this.styleElement = document.createElement("style");
       this.styleElement.textContent = [
         ".gandishell-panel{position:fixed;right:18px;bottom:18px;width:min(560px,calc(100vw - 36px));height:min(390px,calc(100vh - 36px));z-index:2147483000;display:flex;flex-direction:column;background:#101923;color:#e8eef5;border:1px solid #52677f;border-radius:10px;box-shadow:0 12px 40px #0009;font:13px/1.45 ui-monospace,SFMono-Regular,Consolas,monospace;overflow:hidden}",
-        ".gandishell-header{display:flex;align-items:center;justify-content:space-between;padding:9px 12px;background:#26364a;border-bottom:1px solid #52677f;font-weight:700}",
+        ".gandishell-header{display:flex;align-items:center;justify-content:space-between;padding:9px 12px;background:#26364a;border-bottom:1px solid #52677f;font-weight:700;cursor:move;user-select:none;touch-action:none}",
         ".gandishell-close{border:0;border-radius:5px;background:#40546b;color:white;padding:4px 9px;cursor:pointer}",
         ".gandishell-output{flex:1;overflow:auto;padding:12px;white-space:pre-wrap;overflow-wrap:anywhere}",
         ".gandishell-form{display:flex;gap:8px;padding:10px;border-top:1px solid #34485d}",
@@ -198,24 +246,56 @@
       this.panel.appendChild(this.outputElement);
       this.panel.appendChild(form);
       document.body.appendChild(this.panel);
+      this.makeDraggable(header);
+    }
+
+    makeDraggable(handle) {
+      let startX = 0;
+      let startY = 0;
+      let originX = 0;
+      let originY = 0;
+      let dragging = false;
+
+      handle.addEventListener("pointerdown", (event) => {
+        if (event.target.closest("button")) return;
+        const rect = this.panel.getBoundingClientRect();
+        dragging = true;
+        startX = event.clientX;
+        startY = event.clientY;
+        originX = rect.left;
+        originY = rect.top;
+        this.panel.style.left = rect.left + "px";
+        this.panel.style.top = rect.top + "px";
+        this.panel.style.right = "auto";
+        this.panel.style.bottom = "auto";
+        if (handle.setPointerCapture) handle.setPointerCapture(event.pointerId);
+        event.preventDefault();
+      });
+
+      handle.addEventListener("pointermove", (event) => {
+        if (!dragging) return;
+        const maxX = Math.max(0, window.innerWidth - this.panel.offsetWidth);
+        const maxY = Math.max(0, window.innerHeight - this.panel.offsetHeight);
+        const nextX = Math.min(maxX, Math.max(0, originX + event.clientX - startX));
+        const nextY = Math.min(maxY, Math.max(0, originY + event.clientY - startY));
+        this.panel.style.left = nextX + "px";
+        this.panel.style.top = nextY + "px";
+      });
+
+      const stop = () => { dragging = false; };
+      handle.addEventListener("pointerup", stop);
+      handle.addEventListener("pointercancel", stop);
+      handle.addEventListener("lostpointercapture", stop);
     }
 
     submitInput(input) {
-      this.lastInputValue = String(input);
-      this.fireInputHat();
-      this.lastOutput = this.execute(this.lastInputValue);
-      this.writeOutput("$ " + this.lastInputValue + (this.lastOutput ? "\n" + this.lastOutput : ""));
-    }
-
-    fireInputHat() {
-      const runtime = Scratch.vm && Scratch.vm.runtime;
-      if (runtime && typeof runtime.startHats === "function") {
-        runtime.startHats("gandiShell_whenTerminalInputReceived");
-      }
+      const raw = String(input);
+      this.lastOutput = this.execute(raw);
+      this.writeOutput("$ " + raw + (this.lastOutput ? "\n" + this.lastOutput : ""));
     }
 
     writeOutput(text) {
-      if (!this.outputElement) return;
+      if (!this.outputElement || typeof document === "undefined") return;
       const line = document.createElement("div");
       line.textContent = text;
       this.outputElement.appendChild(line);
@@ -234,19 +314,24 @@
       const args = parts;
 
       switch (command) {
-        case "help":
-          return [
-            "GandiShell " + VERSION + " — available commands",
-            "help                 Show this help",
+        case "help": {
+          const builtins = [
+            "help                 List commands",
             "echo <text>          Print text",
             "clear                Clear terminal output",
-            "version              Show GandiShell version",
-            "time                 Show the current local time",
+            "version              Show version",
+            "time                 Show local date and time",
             "history              Show recent commands",
             "set <name> <value>   Store a shell variable",
             "get <name>           Read a shell variable",
             "vars                 List shell variables"
-          ].join("\n");
+          ];
+          const custom = Object.keys(this.customCommands).map((name) =>
+            name.padEnd(20, " ") + this.customCommands[name]
+          );
+          return ["GandiShell " + VERSION + " — available commands", ...builtins,
+            ...(custom.length ? ["", "Custom commands:", ...custom] : [])].join("\n");
+        }
 
         case "echo":
           return args.join(" ");
@@ -287,6 +372,15 @@
         }
 
         default:
+          if (Object.prototype.hasOwnProperty.call(this.customCommands, command)) {
+            this.currentCustomCommand = command;
+            this.currentCustomArguments = args.join(" ");
+            const runtime = Scratch.vm && Scratch.vm.runtime;
+            if (runtime && typeof runtime.startHats === "function") {
+              runtime.startHats("gandiShell_whenCustomCommand");
+            }
+            return "Running custom command: " + command;
+          }
           return "Command not found: " + command + "\nType help to see available commands.";
       }
     }
@@ -295,15 +389,9 @@
       const tokens = [];
       const pattern = /"([^"]*)"|'([^']*)'|(\S+)/g;
       let match;
-
       while ((match = pattern.exec(input)) !== null) {
-        tokens.push(match[1] !== undefined
-          ? match[1]
-          : match[2] !== undefined
-            ? match[2]
-            : match[3]);
+        tokens.push(match[1] !== undefined ? match[1] : match[2] !== undefined ? match[2] : match[3]);
       }
-
       return tokens;
     }
   }
