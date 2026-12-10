@@ -1,27 +1,53 @@
-# GandiShell command reference
+# GandiShell block and command reference
 
-GandiShell is a simulated command environment. It parses submitted lines itself; it does not execute commands in the host operating system.
-
-## Terminal blocks
+## Terminal controls
 
 - **Show terminal** — open the terminal panel.
-- **Hide terminal** — hide the terminal panel.
-- **when terminal input received** — event hat triggered for each non-empty submitted line.
-- **last input** — returns the exact most recently submitted line.
-- **run terminal command [COMMAND]** — submit a command through the same parser and trigger the input hat.
-- **terminal output** — returns the latest command result.
-- **clear terminal output** — clear the visible output and command history.
+- **show terminal** — open the terminal panel from a script.
+- **hide terminal** — hide the terminal panel.
+- Drag the title bar to move the terminal.
 
-## Commands
+## Custom commands
 
-- `help` — display the command list.
-- `echo <text>` — print the supplied text.
+### Create a command
+
+**create command [NAME] description [DESCRIPTION]**
+
+Registers a command name and its help description. Both values must be non-empty. Names are case-insensitive and may contain letters, numbers, hyphens, and underscores.
+
+### Define command behavior
+
+**when a created command is entered**
+
+This hat runs when any registered custom command is entered. Use the reporters below to determine which command was invoked and what arguments were supplied.
+
+- **current command name** — name of the invoked command.
+- **current command arguments** — everything typed after the command name.
+- **print [TEXT] to terminal** — append a response to the terminal output.
+
+Example:
+
+```text
+create command greet description Displays a greeting
+
+when a created command is entered
+if <(current command name) = [greet]> then
+  print (join [Hello! ] (current command arguments)) to terminal
+end
+```
+
+Entering `greet world` runs the hat and prints `Hello! world`.
+
+## Built-in commands
+
+- `help` — list built-in and registered commands.
+- `echo <text>` — print text.
 - `clear` — clear terminal output.
 - `version` — display the extension version.
-- `time` — display the browser's local date and time.
+- `time` — display local date and time.
 - `history` — display recent commands.
-- `set <name> <value>` — create or replace a shell variable.
-- `get <name>` — display a shell variable.
-- `vars` — list all shell variables.
+- `set <name> <value>` — store a shell variable.
+- `get <name>` — read a shell variable.
+- `vars` — list shell variables.
 
-Arguments may be unquoted, single-quoted, or double-quoted. Unknown commands are handled by GandiShell and return a "Command not found" response.
+Custom command registrations are kept in memory and reset when the project reloads.
