@@ -161,9 +161,33 @@ Handlers receive an array of parsed arguments and may return a value or a promis
 
 - `api.registerCommand(name, description, handler)`
 - `api.unregisterCommand(name)`
+- `api.registerBlock(opcode, definition, handler)`
+- `api.unregisterBlock(opcode)`
 - `api.print(text, color)`
 - `api.get(name)` and `api.set(name, value)`
 - `api.package` and `api.version`
+
+#### Registering Gandi blocks
+
+Plugins can add real blocks to the GandiShell extension category. Use `registerBlock` from `main.js`:
+
+```js
+api.registerBlock("greeting", {
+  blockType: "reporter",
+  text: "plugin greeting for [NAME]",
+  arguments: {
+    NAME: { type: "string", defaultValue: "world" }
+  }
+}, (args) => {
+  return "Hello, " + args.NAME + "!";
+});
+```
+
+Supported `blockType` values are `command`, `reporter`, and `boolean`. The definition uses the normal Scratch/Gandi block format (`text` and optional `arguments`). The handler receives the block's argument object, plus the Gandi utility object and plugin API as its second and third parameters. Reporter handlers return a value; boolean handlers return `true` or `false`; command handlers perform an action.
+
+Block opcodes are namespaced by package ID, so different packages can use the same local opcode. GandiShell refreshes its dynamic block list after installation and removes a package's blocks when that package is purged. Blocks are restored when saved plugins are loaded again.
+
+Plugin commands are included in `help`; use `help <command>` to see an individual plugin command's description.
 
 Installed package records are saved in browser storage and restored when GandiShell starts. Purging a package does not automatically purge its dependencies.
 
