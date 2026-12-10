@@ -1,0 +1,9 @@
+{
+  "name": "Text Toolkit",
+  "desc": "Text inspection and cleanup commands.",
+  "id": "textkit",
+  "dependencies": [],
+  "urldependencies": [],
+  "main": "main.js",
+  "version": "1.0.0"
+}
