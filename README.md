@@ -192,3 +192,30 @@ Plugin commands are included in `help`; use `help <command>` to see an individua
 Installed package records are saved in browser storage and restored when GandiShell starts. Purging a package does not automatically purge its dependencies.
 
 **Security:** package `main.js` files execute as JavaScript in the Gandi IDE page context, not in an isolated sandbox. Only install packages from sources you trust.
+
+
+## Android Simulator package
+
+Install the built-in package with:
+
+```text
+plugin install android-sim
+```
+
+Then launch the simulated phone in a separate browser window:
+
+```text
+android
+```
+
+Commands:
+
+- `android` — open or focus the simulator window.
+- `android-home` — return the simulator to its home screen.
+- `android-close` — close the simulator window.
+
+The package also adds three GandiShell blocks: **launch Android simulator**, **close Android simulator**, and **Android simulator is open?**
+
+The simulated interface includes a home screen, app drawer, quick settings, and demo Settings, Calculator, Notes, Files, Phone, Messages, Camera, and About apps. Notes are saved in the simulator window's browser storage. Other apps are demonstrations; they do not access device hardware, make calls, send messages, or read files from your computer.
+
+The simulator opens a separate browser popup. If the browser blocks it, allow pop-ups for the Gandi IDE page and run `android` again. This is a browser-based Android-style simulation, not the Android operating system, and it cannot install Android APK files or run Android apps.
