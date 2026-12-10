@@ -2,7 +2,7 @@
   "use strict";
 
   const { BlockType, ArgumentType, extensions } = Scratch;
-  const VERSION = "1.0.0";
+  const VERSION = "1.1.0";
 
   class GandiShell {
     constructor() {
@@ -11,6 +11,10 @@
       this.history = [];
       this.variables = Object.create(null);
       this.customCommands = Object.create(null);
+      this.pluginCommands = Object.create(null);
+      this.installedPlugins = Object.create(null);
+      this.pluginStorageKey = "gandiShell.installedPlugins.v1";
+      this.restoreInstalledPlugins();
       this.currentCustomCommand = "";
       this.currentCustomArguments = "";
       this.lastCommandArguments = [];
@@ -177,7 +181,7 @@
         this.writeOutput(this.lastOutput);
         return;
       }
-      const reserved = ["help", "echo", "clear", "cls", "version", "time", "date", "history", "set", "get", "vars", "unset", "clearvars", "calc", "upper", "lower", "reverse", "length", "random", "whoami", "uptime", "pwd", "colors"];
+      const reserved = ["help", "echo", "clear", "cls", "version", "time", "date", "history", "set", "get", "vars", "unset", "clearvars", "calc", "upper", "lower", "reverse", "length", "random", "whoami", "uptime", "pwd", "colors", "plugin"];
       if (reserved.includes(name)) {
         this.lastOutput = "That name is reserved for a built-in command: " + name;
         this.writeOutput(this.lastOutput);
@@ -461,12 +465,13 @@
       handle.addEventListener("lostpointercapture", stop);
     }
 
-    submitInput(input) {
+    async submitInput(input) {
       const raw = String(input);
       const commandName = raw.trim().split(/\s+/, 1)[0].toLowerCase();
-      this.lastOutput = this.execute(raw);
+      this.writeOutput("$ " + raw);
+      this.lastOutput = await this.execute(raw);
       if (commandName === "clear" || commandName === "cls") return;
-      this.writeOutput("$ " + raw + (this.lastOutput ? "\n" + this.lastOutput : ""));
+      if (this.lastOutput) this.writeOutput(this.lastOutput);
     }
 
     writeOutput(text, color) {
@@ -515,7 +520,7 @@
       this.outputElement.scrollTop = this.outputElement.scrollHeight;
     }
 
-    execute(input) {
+    async execute(input) {
       const raw = String(input == null ? "" : input).trim();
       if (!raw) return "";
 
@@ -608,6 +613,9 @@
         case "calc":
           return this.calculate(args.join(" "));
 
+        case "plugin":
+          return await this.handlePluginCommand(args);
+
         case "upper":
           return args.join(" ").toUpperCase();
 
@@ -663,6 +671,13 @@
         }
 
         default:
+          if (Object.prototype.hasOwnProperty.call(this.pluginCommands, command)) {
+            try {
+              const item = this.pluginCommands[command];
+              const result = await item.handler(args.slice(), this.createPluginAPI(item.packageId));
+              return result == null ? "" : String(result);
+            } catch (error) { return "Plugin command error: " + error.message; }
+          }
           if (Object.prototype.hasOwnProperty.call(this.customCommands, command)) {
             this.currentCustomCommand = command;
             this.currentCustomArguments = args.join(" ");
@@ -674,6 +689,151 @@
           }
           return "Command not found: " + command + "\nType help to see available commands.";
       }
+    }
+
+    getBuiltinPackageRegistry(id) {
+      return new URL("packages/" + encodeURIComponent(id) + "/registry.json", "https://cubehub-studio.github.io/gandishell/").href;
+    }
+
+    saveInstalledPlugins() {
+      try {
+        if (typeof localStorage !== "undefined") localStorage.setItem(this.pluginStorageKey, JSON.stringify(this.installedPlugins));
+      } catch (_) { this.writeOutput("Warning: installed package list could not be saved."); }
+    }
+
+    restoreInstalledPlugins() {
+      try {
+        if (typeof localStorage === "undefined") return;
+        const saved = JSON.parse(localStorage.getItem(this.pluginStorageKey) || "{}");
+        if (!saved || typeof saved !== "object" || Array.isArray(saved)) return;
+        this.installedPlugins = saved;
+        for (const id of Object.keys(saved)) {
+          const entry = saved[id];
+          if (entry && typeof entry.registryURL === "string") {
+            this.installPackageFromRegistry(entry.registryURL, new Set(), true).catch((error) => this.writeOutput("Could not restore " + id + ": " + error.message));
+          }
+        }
+      } catch (_) { this.writeOutput("Warning: saved plugin data could not be loaded."); }
+    }
+
+    createPluginAPI(packageId, staging) {
+      const shell = this;
+      const commands = staging || this.pluginCommands;
+      return Object.freeze({
+        package: packageId,
+        version: VERSION,
+        registerCommand(name, description, handler) {
+          const key = String(name || "").trim().toLowerCase();
+          const reserved = ["help","echo","clear","cls","version","time","date","history","set","get","vars","unset","clearvars","calc","upper","lower","reverse","length","random","whoami","uptime","pwd","colors","plugin"];
+          if (!/^[a-z0-9_-]+$/.test(key)) throw new Error("Invalid command name.");
+          if (reserved.includes(key) || Object.prototype.hasOwnProperty.call(shell.customCommands, key)) throw new Error("Command name is reserved or already in use: " + key);
+          if (typeof handler !== "function") throw new Error("Command handler must be a function.");
+          if (commands[key] && commands[key].packageId !== packageId) throw new Error("Command is already registered: " + key);
+          commands[key] = { description: String(description || ""), handler, packageId };
+        },
+        unregisterCommand(name) {
+          const key = String(name || "").trim().toLowerCase();
+          if (commands[key] && commands[key].packageId === packageId) delete commands[key];
+        },
+        print(value, color) { shell.writeOutput(String(value == null ? "" : value), color || "white"); },
+        get(name) { return Object.prototype.hasOwnProperty.call(shell.variables, name) ? shell.variables[name] : undefined; },
+        set(name, value) { shell.variables[String(name)] = String(value); }
+      });
+    }
+
+    async handlePluginCommand(args) {
+      const action = String(args[0] || "").toLowerCase();
+      if (action === "install") {
+        let url = "";
+        if (args[1] === "-e") url = args.slice(2).join(" ");
+        else if (args[args.length - 1] === "-e") url = args.slice(1, -1).join(" ");
+        else {
+          const id = String(args[1] || "").toLowerCase();
+          if (!/^[a-z0-9_-]+$/.test(id)) return "Usage: plugin install <package-id> OR plugin install -e <registry.json URL>";
+          url = this.getBuiltinPackageRegistry(id);
+        }
+        if (!url) return "Usage: plugin install -e <registry.json URL>";
+        try {
+          const manifest = await this.installPackageFromRegistry(url, new Set(), false);
+          return "Installed package: " + manifest.id + " (" + manifest.name + ")";
+        } catch (error) { return "Plugin install failed: " + error.message; }
+      }
+      if (action === "purge") {
+        const id = String(args[1] || "").toLowerCase();
+        if (!id) return "Usage: plugin purge <package-id>";
+        if (!this.installedPlugins[id]) return "Package is not installed: " + id;
+        delete this.installedPlugins[id];
+        for (const key of Object.keys(this.pluginCommands)) if (this.pluginCommands[key].packageId === id) delete this.pluginCommands[key];
+        this.saveInstalledPlugins();
+        return "Purged package: " + id;
+      }
+      if (action === "upgrade") {
+        const id = String(args[1] || "").toLowerCase();
+        const entry = this.installedPlugins[id];
+        if (!entry) return "Package is not installed: " + (id || "(missing ID)");
+        try {
+          const manifest = await this.installPackageFromRegistry(entry.registryURL, new Set(), true);
+          return "Upgraded package: " + manifest.id + " (" + manifest.name + ")";
+        } catch (error) { return "Plugin upgrade failed: " + error.message; }
+      }
+      if (action === "update") {
+        if (args.length > 1) return "Usage: plugin update";
+        const ids = Object.keys(this.installedPlugins);
+        if (!ids.length) return "No installed packages to update.";
+        const lines = [];
+        for (const id of ids) {
+          try {
+            const manifest = await this.installPackageFromRegistry(this.installedPlugins[id].registryURL, new Set(), true);
+            lines.push("Updated " + id + " (" + manifest.name + ")");
+          } catch (error) { lines.push("Failed " + id + ": " + error.message); }
+        }
+        return lines.join("\n");
+      }
+      return "Usage: plugin <install|purge|upgrade|update> [package-id] [-e registry-url]";
+    }
+
+    async installPackageFromRegistry(registryURL, visited, force) {
+      let parsed;
+      try { parsed = new URL(registryURL); } catch (_) { throw new Error("Invalid registry URL."); }
+      if (!["https:", "http:"].includes(parsed.protocol)) throw new Error("Only HTTP(S) registry URLs are supported.");
+      const manifestURL = parsed.href;
+      const response = await fetch(manifestURL);
+      if (!response.ok) throw new Error("registry.json request failed with HTTP " + response.status + ".");
+      let manifest;
+      try { manifest = await response.json(); } catch (_) { throw new Error("registry.json is not valid JSON."); }
+      if (!manifest || typeof manifest !== "object" || Array.isArray(manifest)) throw new Error("Registry must be a JSON object.");
+      const id = String(manifest.id || "").trim().toLowerCase();
+      if (!/^[a-z0-9_-]+$/.test(id)) throw new Error("Registry has an invalid package ID.");
+      if (visited.has(id)) return manifest;
+      if (visited.size >= 25) throw new Error("Dependency limit exceeded (25 packages).");
+      visited.add(id);
+      if (typeof manifest.name !== "string" || !manifest.name.trim()) throw new Error("Registry is missing name.");
+      if (typeof manifest.main !== "string" || !manifest.main.trim()) throw new Error("Registry is missing main.");
+      const deps = manifest.dependencies === undefined ? [] : manifest.dependencies;
+      const urlDeps = manifest.urldependencies === undefined ? [] : manifest.urldependencies;
+      if (!Array.isArray(deps) || !deps.every((x) => typeof x === "string")) throw new Error("dependencies must be a JSON list of package IDs.");
+      if (!Array.isArray(urlDeps) || !urlDeps.every((x) => typeof x === "string")) throw new Error("urldependencies must be a JSON list of registry URLs.");
+      for (const dep of deps) {
+        const depId = dep.trim().toLowerCase();
+        if (!/^[a-z0-9_-]+$/.test(depId)) throw new Error("Invalid dependency ID: " + dep);
+        if (!this.installedPlugins[depId] || force) await this.installPackageFromRegistry(this.getBuiltinPackageRegistry(depId), visited, force);
+      }
+      for (const depURL of urlDeps) await this.installPackageFromRegistry(new URL(depURL, manifestURL).href, visited, force);
+      const mainURL = new URL(manifest.main, manifestURL).href;
+      const mainResponse = await fetch(mainURL);
+      if (!mainResponse.ok) throw new Error("main.js request failed with HTTP " + mainResponse.status + ".");
+      const source = await mainResponse.text();
+      const staged = Object.create(null);
+      try {
+        const run = new Function("api", '"use strict";\n' + source + "\n//# sourceURL=" + mainURL);
+        await run(this.createPluginAPI(id, staged));
+      } catch (error) { throw new Error("main.js failed: " + error.message); }
+      for (const key of Object.keys(this.pluginCommands)) if (this.pluginCommands[key].packageId === id) delete this.pluginCommands[key];
+      for (const key of Object.keys(staged)) if (this.pluginCommands[key]) throw new Error("Command already supplied by another plugin: " + key);
+      Object.assign(this.pluginCommands, staged);
+      this.installedPlugins[id] = { id, name: manifest.name, desc: String(manifest.desc || ""), version: String(manifest.version || "unversioned"), registryURL: manifestURL, installedAt: Date.now() };
+      this.saveInstalledPlugins();
+      return manifest;
     }
 
     tokenize(input) {
