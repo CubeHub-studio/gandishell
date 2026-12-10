@@ -68,3 +68,10 @@ The custom-command hat runs for every registered custom command. Use the **curre
 - It cannot access arbitrary files on your computer.
 - Custom command registrations and shell variables are held in memory and reset when the project reloads.
 - Custom command scripts are triggered through Gandi's extension runtime. The extension does not synchronously wait for those scripts to finish before displaying the initial "Running custom command" line.
+
+
+## Terminal output blocks
+
+- **amount of output lines** reports the current number of lines in the terminal output, including command prompts and blank lines.
+- **insert [TEXT] at [LINE] in output** inserts text at a 1-based line number. A line number beyond the current output appends the text; values below 1 insert at the beginning. Multi-line text inserts multiple lines.
+- **print [TEXT] in [COLOR] to terminal** prints text using the selected color: white, cyan, magenta, blue, red, yellow, or green. The color dropdown defaults to white.
