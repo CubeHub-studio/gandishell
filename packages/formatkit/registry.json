@@ -1,0 +1,9 @@
+{
+  "name": "Formatting Toolkit",
+  "desc": "Repeat, pad, and format text.",
+  "id": "formatkit",
+  "dependencies": [],
+  "urldependencies": [],
+  "main": "main.js",
+  "version": "1.0.0"
+}
