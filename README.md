@@ -1,28 +1,54 @@
 # GandiShell
 
-A command interpreter and in-project terminal panel for Gandi IDE.
+A draggable command terminal and custom command system for Gandi IDE.
 
 ## Install in Gandi
 
-1. Open a project in Gandi IDE.
-2. Open **Extensions** and choose the custom extension option.
-3. Load this URL:
+Load this extension using its GitHub Pages URL:
 
-   `https://raw.githubusercontent.com/CubeHub-studio/gandishell/main/extension.js`
+`https://cubehub-studio.github.io/gandishell/extension.js`
 
-4. The **GandiShell** category should appear.
+## Terminal
 
-## Use
+- Click **Show terminal** or use the **show terminal** block to open it.
+- Drag the terminal by its title bar to reposition it.
+- Click **Hide** or use **hide terminal** to close it.
+- Enter commands in the input at the bottom and press Enter.
 
-Click **Show terminal** in the extension category, or run the **show terminal** block. Enter a command in the panel and press Enter. Use **Hide terminal** to close the panel; the **Show terminal** block opens it again.
+## Create custom commands
 
-The **when terminal input received** hat runs whenever a non-empty line is submitted in the terminal or through the **run terminal command** block. The **last input** reporter returns the exact submitted line.
+Use **create command [NAME] description [DESCRIPTION]** to register a command. Both fields are required. Command names are case-insensitive and may contain letters, numbers, hyphens, and underscores.
 
-## Commands
+Then use the **when a created command is entered** hat to define what happens when any registered command is entered. Inside that script:
+
+- **current command name** reports which registered command was entered.
+- **current command arguments** reports the text after the command name.
+- **print [TEXT] to terminal** displays a response in the terminal.
+
+Example setup:
+
+```text
+create command greet description Displays a greeting
+```
+
+Then make a script:
+
+```text
+when a created command is entered
+if <(current command name) = [greet]> then
+  print (join [Hello! ] (current command arguments)) to terminal
+end
+```
+
+Typing `greet Skye` in the terminal triggers the hat; the script can respond with `Hello! Skye`.
+
+The custom-command hat runs for every registered custom command. Use the **current command name** reporter to choose which command's behavior to run.
+
+## Built-in commands
 
 | Command | Purpose |
 | --- | --- |
-| `help` | List commands |
+| `help` | List built-in and registered commands |
 | `echo <text>` | Print text |
 | `clear` | Clear terminal output |
 | `version` | Show version |
@@ -32,15 +58,9 @@ The **when terminal input received** hat runs whenever a non-empty line is submi
 | `get <name>` | Read a shell variable |
 | `vars` | List shell variables |
 
-GandiShell has its own command parser. It handles every submitted line itself and displays a clear "Command not found" message for commands it does not implement. It does not pass unknown commands to the host operating system.
-
 ## Limitations
 
-- This is a simulated shell inside Gandi, not a Windows, Linux, or operating-system terminal.
-- It cannot execute system commands or access arbitrary files on your computer.
-- Variables and history are stored in the extension instance and reset when the project is reloaded.
-- The terminal panel requires the extension environment to permit page UI access. If Gandi loads the extension in a restricted sandbox, the panel may be unavailable.
-
-## Development
-
-The extension is self-contained in `extension.js` and has no external package dependencies.
+- GandiShell is a simulated shell; it does not execute Windows, Linux, or other operating-system commands.
+- It cannot access arbitrary files on your computer.
+- Custom command registrations and shell variables are held in memory and reset when the project reloads.
+- Custom command scripts are triggered through Gandi's extension runtime. The extension does not synchronously wait for those scripts to finish before displaying the initial "Running custom command" line.
