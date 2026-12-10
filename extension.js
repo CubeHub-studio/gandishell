@@ -2,7 +2,7 @@
   "use strict";
 
   const { BlockType, ArgumentType, extensions } = Scratch;
-  const VERSION = "0.4.0";
+  const VERSION = "0.5.0";
 
   class GandiShell {
     constructor() {
@@ -12,6 +12,7 @@
       this.customCommands = Object.create(null);
       this.currentCustomCommand = "";
       this.currentCustomArguments = "";
+      this.lastCommandArguments = [];
       this.panel = null;
       this.outputElement = null;
       this.inputElement = null;
@@ -67,6 +68,14 @@
             opcode: "currentArguments",
             blockType: BlockType.REPORTER,
             text: "current command arguments"
+          },
+          {
+            opcode: "getArgument",
+            blockType: BlockType.REPORTER,
+            text: "argument [NUMBER]",
+            arguments: {
+              NUMBER: { type: ArgumentType.NUMBER, defaultValue: 1 }
+            }
           },
           {
             opcode: "printToTerminal",
@@ -169,6 +178,12 @@
 
     currentArguments() {
       return this.currentCustomArguments;
+    }
+
+    getArgument(args) {
+      const index = Math.floor(Number(args.NUMBER));
+      if (!Number.isFinite(index) || index < 1) return "";
+      return this.lastCommandArguments[index - 1] ?? "";
     }
 
     printToTerminal(args) {
@@ -416,6 +431,7 @@
       const parts = this.tokenize(raw);
       const command = (parts.shift() || "").toLowerCase();
       const args = parts;
+      this.lastCommandArguments = args.slice();
 
       switch (command) {
         case "help": {
