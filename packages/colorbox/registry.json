@@ -1,0 +1,9 @@
+{
+  "name": "Color Tools",
+  "desc": "Convert hexadecimal colors and RGB values.",
+  "id": "colorbox",
+  "dependencies": [],
+  "urldependencies": [],
+  "main": "main.js",
+  "version": "1.0.0"
+}
