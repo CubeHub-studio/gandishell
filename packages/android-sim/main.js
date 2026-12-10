@@ -5,7 +5,7 @@
   var packageName = "android-sim";
 
   function simulatorHTML() {
-    return String.raw\`<!doctype html>
+    return String.raw`<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -186,7 +186,7 @@ function calcKey(k){
 }
 </script>
 </body>
-</html>\`;
+</html>`;
   }
 
   function launch() {
