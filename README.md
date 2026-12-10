@@ -107,7 +107,7 @@ GandiShell v1.1.0 includes a package manager for adding terminal commands from J
 | `plugin upgrade <package-id>` | Re-fetch and reinstall one package |
 | `plugin update` | Re-fetch and reinstall all installed packages |
 
-The `-e` flag is only for `install`. Its URL must point to the package's `registry.json`, not `main.js`.
+The `-e` flag is only for `install`. Its URL must point to the package's `registry.json`, not `main.js`. For external hosts, both the registry and its `main.js` must allow browser cross-origin (CORS) requests from the Gandi IDE page.
 
 ### Package layout
 
