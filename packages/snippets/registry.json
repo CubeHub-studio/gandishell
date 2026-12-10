@@ -1,0 +1,9 @@
+{
+  "name": "Snippet Toolkit",
+  "desc": "Generate placeholder text and formatted lists.",
+  "id": "snippets",
+  "dependencies": [],
+  "urldependencies": [],
+  "main": "main.js",
+  "version": "1.0.0"
+}
