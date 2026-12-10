@@ -1,0 +1,9 @@
+{
+  "name": "Unit Converter",
+  "desc": "Common temperature, distance, and data conversions.",
+  "id": "convert",
+  "dependencies": [],
+  "urldependencies": [],
+  "main": "main.js",
+  "version": "1.0.0"
+}
