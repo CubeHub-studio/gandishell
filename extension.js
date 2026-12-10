@@ -2,12 +2,12 @@
   "use strict";
 
   const { BlockType, ArgumentType, extensions } = Scratch;
-  const VERSION = "0.2.0";
+  const VERSION = "0.2.1";
 
   class GandiShell {
     constructor() {
       this.lastOutput = "";
-      this.lastInput = "";
+      this.lastInputValue = "";
       this.history = [];
       this.variables = Object.create(null);
       this.panel = null;
@@ -81,20 +81,14 @@
       };
     }
 
-    whenTerminalInputReceived() {
-      // Event hat. Triggered by startHats when a line is submitted.
-    }
+    whenTerminalInputReceived() {}
 
     lastInput() {
-      return this.lastInput;
+      return this.lastInputValue;
     }
 
     runCommand(args) {
-      const input = String(args.COMMAND == null ? "" : args.COMMAND);
-      this.lastInput = input;
-      this.fireInputHat();
-      this.lastOutput = this.execute(input);
-      this.writeOutput("$ " + input + (this.lastOutput ? "\n" + this.lastOutput : ""));
+      this.submitInput(String(args.COMMAND == null ? "" : args.COMMAND));
     }
 
     getOutput() {
@@ -207,10 +201,10 @@
     }
 
     submitInput(input) {
-      this.lastInput = String(input);
+      this.lastInputValue = String(input);
       this.fireInputHat();
-      this.lastOutput = this.execute(this.lastInput);
-      this.writeOutput("$ " + this.lastInput + (this.lastOutput ? "\n" + this.lastOutput : ""));
+      this.lastOutput = this.execute(this.lastInputValue);
+      this.writeOutput("$ " + this.lastInputValue + (this.lastOutput ? "\n" + this.lastOutput : ""));
     }
 
     fireInputHat() {
@@ -268,9 +262,7 @@
           return new Date().toLocaleString();
 
         case "history":
-          return this.history.length
-            ? this.history.map((item, index) => (index + 1) + "  " + item).join("\n")
-            : "No command history.";
+          return this.history.map((item, index) => (index + 1) + "  " + item).join("\n");
 
         case "set": {
           const name = args.shift();
