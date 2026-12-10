@@ -1,0 +1,2 @@
+api.registerCommand("hexrgb","Convert #RRGGBB to RGB",a=>{const h=a.join("").replace(/^#/,"");if(!/^[0-9a-f]{6}$/i.test(h))return "Usage: hexrgb #RRGGBB";return "rgb("+parseInt(h.slice(0,2),16)+", "+parseInt(h.slice(2,4),16)+", "+parseInt(h.slice(4,6),16)+")";});
+api.registerCommand("rgbhex","Convert RGB to hexadecimal: rgbhex <r> <g> <b>",a=>{const v=a.slice(0,3).map(Number);if(v.length!==3||!v.every(x=>Number.isInteger(x)&&x>=0&&x<=255))return "RGB values must be integers from 0 to 255.";return "#"+v.map(x=>x.toString(16).padStart(2,"0")).join("").toUpperCase();});
