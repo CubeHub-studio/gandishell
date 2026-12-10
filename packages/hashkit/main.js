@@ -1,0 +1,1 @@
+api.registerCommand("texthash","Generate a 32-bit text hash (not cryptographic)",a=>{let h=2166136261;for(const c of a.join(" ")){h^=c.charCodeAt(0);h=Math.imul(h,16777619);}return (h>>>0).toString(16).padStart(8,"0");});
