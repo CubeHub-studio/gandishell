@@ -5,7 +5,7 @@
   var packageName = "android-sim";
 
   function simulatorHTML() {
-    return String.raw`<!doctype html>
+    return `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
