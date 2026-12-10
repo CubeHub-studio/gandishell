@@ -1,0 +1,9 @@
+{
+  "name": "Persistent Counter",
+  "desc": "A counter stored in GandiShell package variables.",
+  "id": "counter",
+  "dependencies": [],
+  "urldependencies": [],
+  "main": "main.js",
+  "version": "1.0.0"
+}
