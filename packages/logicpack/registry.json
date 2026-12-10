@@ -1,0 +1,9 @@
+{
+  "name": "Logic Toolkit",
+  "desc": "Boolean and text comparison helpers.",
+  "id": "logicpack",
+  "dependencies": [],
+  "urldependencies": [],
+  "main": "main.js",
+  "version": "1.0.0"
+}
