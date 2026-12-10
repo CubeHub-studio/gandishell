@@ -1,0 +1,9 @@
+{
+  "name": "Hello Commands",
+  "desc": "Adds a simple hello command to the GandiShell terminal.",
+  "id": "hello",
+  "dependencies": [],
+  "urldependencies": [],
+  "main": "main.js",
+  "version": "1.0.0"
+}
