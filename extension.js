@@ -2,7 +2,7 @@
   "use strict";
 
   const { BlockType, ArgumentType, extensions } = Scratch;
-  const VERSION = "0.9.0";
+  const VERSION = "1.0.0";
 
   class GandiShell {
     constructor() {
@@ -22,6 +22,7 @@
       this.terminalHeight = 390;
       this.terminalX = null;
       this.terminalY = null;
+      this.startedAt = Date.now();
     }
 
     getInfo() {
@@ -176,6 +177,12 @@
         this.writeOutput(this.lastOutput);
         return;
       }
+      const reserved = ["help", "echo", "clear", "cls", "version", "time", "date", "history", "set", "get", "vars", "unset", "clearvars", "calc", "upper", "lower", "reverse", "length", "random", "whoami", "uptime", "pwd", "colors"];
+      if (reserved.includes(name)) {
+        this.lastOutput = "That name is reserved for a built-in command: " + name;
+        this.writeOutput(this.lastOutput);
+        return;
+      }
       this.customCommands[name] = description;
       this.lastOutput = "Created command: " + name + " — " + description;
       this.writeOutput(this.lastOutput);
@@ -244,7 +251,6 @@
 
     clearOutput() {
       this.lastOutput = "";
-      this.history = [];
       this.outputLines = [];
       this.renderOutput();
     }
@@ -456,7 +462,9 @@
 
     submitInput(input) {
       const raw = String(input);
+      const commandName = raw.trim().split(/\s+/, 1)[0].toLowerCase();
       this.lastOutput = this.execute(raw);
+      if (commandName === "clear" || commandName === "cls") return;
       this.writeOutput("$ " + raw + (this.lastOutput ? "\n" + this.lastOutput : ""));
     }
 
@@ -464,6 +472,7 @@
       const safeColor = this.normalizeOutputColor(color);
       const lines = String(text == null ? "" : text).split(/\r?\n/);
       for (const line of lines) this.outputLines.push({ text: line, color: safeColor });
+      if (this.outputLines.length > 2000) this.outputLines.splice(0, this.outputLines.length - 2000);
       this.renderOutput();
     }
 
@@ -513,34 +522,56 @@
       if (this.history.length > 100) this.history.shift();
 
       const parts = this.tokenize(raw);
+      if (parts === null) return "Syntax error: unmatched quotation mark.";
       const command = (parts.shift() || "").toLowerCase();
       const args = parts;
       this.lastCommandArguments = args.slice();
 
       switch (command) {
         case "help": {
-          const builtins = [
-            "help                 List commands",
-            "echo <text>          Print text",
-            "clear                Clear terminal output",
-            "version              Show version",
-            "time                 Show local date and time",
-            "history              Show recent commands",
-            "set <name> <value>   Store a shell variable",
-            "get <name>           Read a shell variable",
-            "vars                 List shell variables"
-          ];
-          const custom = Object.keys(this.customCommands).map((name) =>
-            name.padEnd(20, " ") + this.customCommands[name]
-          );
+          const descriptions = {
+            help: "Show commands or help for one command",
+            echo: "Print text",
+            clear: "Clear the terminal screen (alias: cls)",
+            cls: "Clear the terminal screen",
+            version: "Show GandiShell version",
+            time: "Show the current local time",
+            date: "Show the current local date",
+            history: "Show recent commands; optionally limit the count",
+            set: "Store a shell variable: set <name> <value>",
+            get: "Read a shell variable: get <name>",
+            vars: "List shell variables",
+            unset: "Delete a variable: unset <name>",
+            clearvars: "Delete all shell variables",
+            calc: "Calculate arithmetic: calc <expression>",
+            upper: "Convert text to uppercase",
+            lower: "Convert text to lowercase",
+            reverse: "Reverse text",
+            length: "Count characters in text",
+            random: "Generate a random integer: random [min] [max]",
+            whoami: "Show the simulated shell user",
+            uptime: "Show time since this shell instance started",
+            pwd: "Show the simulated working directory",
+            colors: "List supported terminal text colors"
+          };
+          const requested = args[0] ? args[0].toLowerCase() : "";
+          if (requested) {
+            if (descriptions[requested]) return requested + " — " + descriptions[requested];
+            if (Object.prototype.hasOwnProperty.call(this.customCommands, requested)) return requested + " — " + this.customCommands[requested];
+            return "No help found for: " + requested;
+          }
+          const builtins = Object.keys(descriptions).map((name) => name.padEnd(12, " ") + descriptions[name]);
+          const custom = Object.keys(this.customCommands).sort().map((name) => name.padEnd(12, " ") + this.customCommands[name]);
           return ["GandiShell " + VERSION + " — available commands", ...builtins,
-            ...(custom.length ? ["", "Custom commands:", ...custom] : [])].join("\n");
+            ...(custom.length ? ["", "Custom commands:", ...custom] : []),
+            "", "Use help <command> for details."].join("\n");
         }
 
         case "echo":
           return args.join(" ");
 
         case "clear":
+        case "cls":
           this.clearOutput();
           return "";
 
@@ -548,10 +579,65 @@
           return "GandiShell " + VERSION;
 
         case "time":
-          return new Date().toLocaleString();
+          return new Date().toLocaleTimeString();
 
-        case "history":
-          return this.history.map((item, index) => (index + 1) + "  " + item).join("\n");
+        case "date":
+          return new Date().toLocaleDateString();
+
+        case "history": {
+          const requestedCount = args[0] === undefined ? this.history.length : Math.floor(Number(args[0]));
+          if (args[0] !== undefined && (!Number.isFinite(requestedCount) || requestedCount < 1)) return "Usage: history [positive-count]";
+          const entries = this.history.slice(-Math.min(requestedCount, 100));
+          const firstIndex = this.history.length - entries.length;
+          return entries.map((item, index) => (firstIndex + index + 1) + "  " + item).join("\n") || "No commands in history.";
+        }
+
+        case "unset": {
+          const name = args[0];
+          if (!name) return "Usage: unset <name>";
+          if (!Object.prototype.hasOwnProperty.call(this.variables, name)) return "Variable not found: " + name;
+          delete this.variables[name];
+          return "Deleted variable: " + name;
+        }
+
+        case "clearvars":
+          this.variables = Object.create(null);
+          return "All shell variables cleared.";
+
+        case "calc":
+          return this.calculate(args.join(" "));
+
+        case "upper":
+          return args.join(" ").toUpperCase();
+
+        case "lower":
+          return args.join(" ").toLowerCase();
+
+        case "reverse":
+          return Array.from(args.join(" ")).reverse().join("");
+
+        case "length":
+          return String(Array.from(args.join(" ")).length);
+
+        case "random": {
+          if (args.length > 2) return "Usage: random [minimum] [maximum]";
+          const min = args.length === 0 ? 0 : Number(args[0]);
+          const max = args.length < 2 ? (args.length === 0 ? 100 : min) : Number(args[1]);
+          if (!Number.isSafeInteger(min) || !Number.isSafeInteger(max) || min > max || max - min > 1000000000) return "Use whole-number bounds with minimum <= maximum (range limit: 1 billion).";
+          return String(Math.floor(Math.random() * (max - min + 1)) + min);
+        }
+
+        case "whoami":
+          return "gandishell-user";
+
+        case "uptime":
+          return this.formatDuration(Date.now() - this.startedAt);
+
+        case "pwd":
+          return "/gandishell";
+
+        case "colors":
+          return "Supported colors: white, cyan, magenta, blue, red, yellow, green.";
 
         case "set": {
           const name = args.shift();
@@ -591,12 +677,100 @@
 
     tokenize(input) {
       const tokens = [];
-      const pattern = /"([^"]*)"|'([^']*)'|(\S+)/g;
-      let match;
-      while ((match = pattern.exec(input)) !== null) {
-        tokens.push(match[1] !== undefined ? match[1] : match[2] !== undefined ? match[2] : match[3]);
+      let token = "";
+      let quote = null;
+      let active = false;
+      for (let i = 0; i < input.length; i++) {
+        const char = input[i];
+        if (quote) {
+          if (char === quote) quote = null;
+          else if (char === "\\" && i + 1 < input.length && (input[i + 1] === quote || input[i + 1] === "\\")) token += input[++i];
+          else token += char;
+          active = true;
+        } else if (char === "\"" || char === "'") {
+          quote = char;
+          active = true;
+        } else if (/\s/.test(char)) {
+          if (active) { tokens.push(token); token = ""; active = false; }
+        } else {
+          token += char;
+          active = true;
+        }
       }
+      if (quote) return null;
+      if (active) tokens.push(token);
       return tokens;
+    }
+
+    calculate(expression) {
+      if (!expression.trim()) return "Usage: calc <arithmetic-expression>";
+      const tokens = [];
+      const pattern = /\s*([0-9]+(?:\.[0-9]*)?|\.[0-9]+|[()+\-*/%^])/y;
+      let position = 0;
+      while (position < expression.length) {
+        pattern.lastIndex = position;
+        const match = pattern.exec(expression);
+        if (!match) return "Invalid calculation expression.";
+        tokens.push(match[1]);
+        position = pattern.lastIndex;
+      }
+      let index = 0;
+      const peek = () => tokens[index];
+      const take = () => tokens[index++];
+      const primary = () => {
+        const token = take();
+        if (token === "+" || token === "-") {
+          const value = primary();
+          return token === "-" ? -value : value;
+        }
+        if (token === "(") {
+          const value = addSub();
+          if (take() !== ")") throw new Error("Missing closing parenthesis.");
+          return value;
+        }
+        if (token === undefined || !/^(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)$/.test(token)) throw new Error("Expected a number.");
+        return Number(token);
+      };
+      const power = () => {
+        const value = primary();
+        return peek() === "^" ? (take(), Math.pow(value, power())) : value;
+      };
+      const multiply = () => {
+        let value = power();
+        while (["*", "/", "%"].includes(peek())) {
+          const op = take();
+          const right = power();
+          if ((op === "/" || op === "%") && right === 0) throw new Error("Division by zero is not allowed.");
+          value = op === "*" ? value * right : op === "/" ? value / right : value % right;
+        }
+        return value;
+      };
+      const addSub = () => {
+        let value = multiply();
+        while (peek() === "+" || peek() === "-") {
+          const op = take();
+          const right = multiply();
+          value = op === "+" ? value + right : value - right;
+        }
+        return value;
+      };
+      try {
+        const result = addSub();
+        if (index !== tokens.length) return "Invalid calculation expression.";
+        if (!Number.isFinite(result)) return "Result is outside the supported numeric range.";
+        return String(Number(result.toPrecision(12)));
+      } catch (error) {
+        return "Calculation error: " + error.message;
+      }
+    }
+
+    formatDuration(milliseconds) {
+      const totalSeconds = Math.max(0, Math.floor(milliseconds / 1000));
+      const days = Math.floor(totalSeconds / 86400);
+      const hours = Math.floor((totalSeconds % 86400) / 3600);
+      const minutes = Math.floor((totalSeconds % 3600) / 60);
+      const seconds = totalSeconds % 60;
+      return (days ? days + "d " : "") + hours + "h " + minutes + "m " + seconds + "s";
     }
   }
 
