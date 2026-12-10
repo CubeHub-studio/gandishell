@@ -27,7 +27,7 @@ Then use the **when a created command is entered** hat to define what happens wh
 - **current command name** reports which registered command was entered.
 - **current command arguments** reports the text after the command name.
 - **argument [NUMBER]** returns an individual argument from the most recently executed terminal command. Argument numbering starts at 1; a missing argument returns an empty value. Quoted text counts as one argument.
-- **print [TEXT] to terminal** displays a response in the terminal.
+- **print [TEXT] in [COLOR] to terminal** displays a response using the selected terminal color.
 
 Example setup:
 
@@ -56,17 +56,34 @@ The custom-command hat runs for every registered custom command. Use the **curre
 | `echo <text>` | Print text |
 | `clear` | Clear terminal output |
 | `version` | Show version |
-| `time` | Show local date and time |
-| `history` | Show recent commands |
+| `time` | Show the current local time |
+| `date` | Show the current local date |
+| `history [count]` | Show recent commands, optionally limited to the last count |
 | `set <name> <value>` | Store a shell variable |
 | `get <name>` | Read a shell variable |
 | `vars` | List shell variables |
+| `unset <name>` | Delete one shell variable |
+| `clearvars` | Delete all shell variables |
+| `calc <expression>` | Calculate arithmetic with parentheses, +, -, *, /, %, and ^ |
+| `upper <text>` / `lower <text>` | Change text case |
+| `reverse <text>` | Reverse text |
+| `length <text>` | Count characters |
+| `random [min] [max]` | Generate a random whole number (default range 0–100) |
+| `whoami` | Show the simulated shell username |
+| `uptime` | Show time since this terminal instance started |
+| `pwd` | Show the simulated working directory |
+| `colors` | List supported output colors |
+| `cls` | Alias for `clear` |
+| `help <command>` | Show help for one command |
 
 ## Limitations
 
 - GandiShell is a simulated shell; it does not execute Windows, Linux, or other operating-system commands.
 - It cannot access arbitrary files on your computer.
 - Custom command registrations and shell variables are held in memory and reset when the project reloads.
+- The terminal retains at most 2,000 output lines to prevent unbounded memory growth.
+- `calc` uses a built-in arithmetic parser; it does not evaluate JavaScript or run arbitrary code.
+- `pwd` and `whoami` return simulated GandiShell values, not your computer account or actual filesystem path.
 - Custom command scripts are triggered through Gandi's extension runtime. The extension does not synchronously wait for those scripts to finish before displaying the initial "Running custom command" line.
 
 
