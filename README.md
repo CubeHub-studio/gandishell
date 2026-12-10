@@ -12,12 +12,15 @@ Load this extension using its GitHub Pages URL:
 
 - Click **Show terminal** or use the **show terminal** block to open it.
 - Drag the terminal by its title bar to reposition it.
+- Use **move terminal to x [X] y [Y]** to set its top-left position in screen pixels.
+- Drag the resize grip in the bottom-right corner to resize it.
+- Use **resize terminal to width [WIDTH] height [HEIGHT]** to set its dimensions in pixels. Width is limited to 280–1600 and height to 180–1200 pixels.
 - Click **Hide** or use **hide terminal** to close it.
 - Enter commands in the input at the bottom and press Enter.
 
 ## Create custom commands
 
-Use **create command [NAME] description [DESCRIPTION]** to register a command. Both fields are required. Command names are case-insensitive and may contain letters, numbers, hyphens, and underscores.
+Use **create command [NAME] description [DESCRIPTION]** to register a command. Both fields are required. Command names are case-insensitive and may contain letters, numbers, hyphens, and underscores. Use **remove command [NAME]** to unregister a custom command; its name is no longer listed by `help` and typing it returns “Command not found.”
 
 Then use the **when a created command is entered** hat to define what happens when any registered command is entered. Inside that script:
 
