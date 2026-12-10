@@ -237,6 +237,7 @@
       } else {
         this.outputLines.push(...replacements);
       }
+      if (this.outputLines.length > 2000) this.outputLines.splice(0, this.outputLines.length - 2000);
       this.lastOutput = text;
       this.renderOutput();
     }
