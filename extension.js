@@ -2,7 +2,7 @@
   "use strict";
 
   const { BlockType, ArgumentType, extensions } = Scratch;
-  const VERSION = "0.8.0";
+  const VERSION = "0.9.0";
 
   class GandiShell {
     constructor() {
@@ -468,6 +468,7 @@
     }
 
     normalizeOutputColor(color) {
+      const value = String(color == null ? "white" : color).trim().toLowerCase();
       const colors = {
         white: "#ffffff",
         cyan: "#00ffff",
@@ -477,7 +478,10 @@
         yellow: "#ffff00",
         green: "#39d353"
       };
-      return colors[String(color || "white").toLowerCase()] || colors.white;
+      // writeOutput stores normalized hex values in outputLines. Accept those
+      // values too when renderOutput normalizes them a second time.
+      if (/^#[0-9a-f]{6}$/.test(value)) return value;
+      return colors[value] || colors.white;
     }
 
     renderOutput() {
