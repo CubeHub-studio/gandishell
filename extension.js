@@ -69,7 +69,9 @@
       if (command === null) return;
 
       const output = this.execute(command);
-      alert(output || "(no output)");
+      if (command.trim().toLowerCase() !== "clear") {
+        alert(output || "(no output)");
+      }
     }
 
     runCommand(args) {
@@ -120,7 +122,7 @@
 
         case "clear":
           this.lastOutput = "";
-          return "Terminal output cleared.";
+          return "";
 
         case "version":
           return "GandiShell " + VERSION;
