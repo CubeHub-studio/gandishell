@@ -73,5 +73,5 @@ The custom-command hat runs for every registered custom command. Use the **curre
 ## Terminal output blocks
 
 - **amount of output lines** reports the current number of lines in the terminal output, including command prompts and blank lines.
-- **insert [TEXT] at [LINE] in output** inserts text at a 1-based line number. A line number beyond the current output appends the text; values below 1 insert at the beginning. Multi-line text inserts multiple lines.
-- **print [TEXT] in [COLOR] to terminal** prints text using the selected color: white, cyan, magenta, blue, red, yellow, or green. The color dropdown defaults to white.
+- **insert [TEXT] at [LINE] in output** replaces the contents of the specified 1-based line. If the line number is beyond the current output, the text is appended. Multi-line text replaces that line with multiple lines.
+- **print [TEXT] in [COLOR] to terminal** prints text using the selected color: white, cyan, magenta, blue, red, yellow, or green. The extension applies the color as an important inline style so editor styles are less likely to override it. The color dropdown defaults to white.
