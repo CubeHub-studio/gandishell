@@ -1,0 +1,9 @@
+{
+  "name": "List Toolkit",
+  "desc": "Sort, reverse, and deduplicate pipe-separated lists.",
+  "id": "listkit",
+  "dependencies": [],
+  "urldependencies": [],
+  "main": "main.js",
+  "version": "1.0.0"
+}
