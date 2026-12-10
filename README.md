@@ -93,6 +93,15 @@ The custom-command hat runs for every registered custom command. Use the **curre
 - **insert [TEXT] at [LINE] in output** replaces the contents of the specified 1-based line. If the line number is beyond the current output, the text is appended. Multi-line text replaces that line with multiple lines.
 - **print [TEXT] in [COLOR] to terminal** prints text using the selected color: white, cyan, magenta, blue, red, yellow, or green. The extension applies the selected color to both the output row and its text wrapper, including the WebKit text-fill property used by some editor themes. The color dropdown defaults to white.
 
+## Install packages with blocks
+
+The **install plugin from [SOURCE] [VALUE]** command block installs a package without typing a terminal command.
+
+- Choose **default library** and enter a package ID such as `textkit`.
+- Choose **URL** and enter a direct URL ending in `registry.json`.
+
+The block reports installation progress and success or failure in the terminal. The same package trust and CORS requirements as terminal-based installation apply.
+
 ## Plugin packages
 
 GandiShell v1.1.0 includes a package manager for adding terminal commands from JavaScript packages.
