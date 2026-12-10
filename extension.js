@@ -537,6 +537,7 @@
         case "help": {
           const descriptions = {
             help: "Show commands or help for one command",
+            plugin: "Manage packages: plugin install|purge|upgrade|update",
             echo: "Print text",
             clear: "Clear the terminal screen (alias: cls)",
             cls: "Clear the terminal screen",
