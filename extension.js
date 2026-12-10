@@ -2,11 +2,12 @@
   "use strict";
 
   const { BlockType, ArgumentType, extensions } = Scratch;
-  const VERSION = "0.5.0";
+  const VERSION = "0.6.0";
 
   class GandiShell {
     constructor() {
       this.lastOutput = "";
+      this.outputLines = [];
       this.history = [];
       this.variables = Object.create(null);
       this.customCommands = Object.create(null);
@@ -80,9 +81,24 @@
           {
             opcode: "printToTerminal",
             blockType: BlockType.COMMAND,
-            text: "print [TEXT] to terminal",
+            text: "print [TEXT] in [COLOR] to terminal",
             arguments: {
-              TEXT: { type: ArgumentType.STRING, defaultValue: "Hello!" }
+              TEXT: { type: ArgumentType.STRING, defaultValue: "Hello!" },
+              COLOR: { type: ArgumentType.STRING, menu: "outputColors", defaultValue: "white" }
+            }
+          },
+          {
+            opcode: "outputLineCount",
+            blockType: BlockType.REPORTER,
+            text: "amount of output lines"
+          },
+          {
+            opcode: "insertOutputLine",
+            blockType: BlockType.COMMAND,
+            text: "insert [TEXT] at [LINE] in output",
+            arguments: {
+              TEXT: { type: ArgumentType.STRING, defaultValue: "Inserted text" },
+              LINE: { type: ArgumentType.NUMBER, defaultValue: 1 }
             }
           },
           "---",
@@ -137,7 +153,13 @@
             blockType: BlockType.REPORTER,
             text: "GandiShell version"
           }
-        ]
+        ],
+        menus: {
+          outputColors: {
+            acceptReporters: false,
+            items: ["white", "cyan", "magenta", "blue", "red", "yellow", "green"]
+          }
+        }
       };
     }
 
@@ -188,8 +210,24 @@
 
     printToTerminal(args) {
       const text = String(args.TEXT == null ? "" : args.TEXT);
+      const color = String(args.COLOR || "white").toLowerCase();
       this.lastOutput = text;
-      this.writeOutput(text);
+      this.writeOutput(text, color);
+    }
+
+    outputLineCount() {
+      return this.outputLines.length;
+    }
+
+    insertOutputLine(args) {
+      const text = String(args.TEXT == null ? "" : args.TEXT);
+      const requestedLine = Math.floor(Number(args.LINE));
+      const lineNumber = Number.isFinite(requestedLine) ? Math.max(1, requestedLine) : 1;
+      const additions = text.split(/\r?\n/).map((line) => ({ text: line, color: "white" }));
+      const index = Math.min(this.outputLines.length, lineNumber - 1);
+      this.outputLines.splice(index, 0, ...additions);
+      this.lastOutput = text;
+      this.renderOutput();
     }
 
     runCommand(args) {
@@ -203,7 +241,8 @@
     clearOutput() {
       this.lastOutput = "";
       this.history = [];
-      if (this.outputElement) this.outputElement.textContent = "";
+      this.outputLines = [];
+      this.renderOutput();
     }
 
     showTerminalBlock() {
@@ -302,7 +341,10 @@
       this.outputElement.className = "gandishell-output";
       this.outputElement.setAttribute("role", "log");
       this.outputElement.setAttribute("aria-live", "polite");
-      this.outputElement.textContent = "GandiShell ready. Type help to see commands.\n";
+      this.outputLines = this.outputLines || [];
+      if (this.outputLines.length === 0) {
+        this.outputLines.push({ text: "GandiShell ready. Type help to see commands.", color: "white" });
+      }
 
       const form = document.createElement("form");
       form.className = "gandishell-form";
@@ -340,6 +382,7 @@
       this.panel.appendChild(resizeHandle);
 
       document.body.appendChild(this.panel);
+      this.renderOutput();
       this.applyTerminalGeometry();
       this.makeDraggable(header);
       this.makeResizable(resizeHandle);
@@ -413,11 +456,35 @@
       this.writeOutput("$ " + raw + (this.lastOutput ? "\n" + this.lastOutput : ""));
     }
 
-    writeOutput(text) {
+    writeOutput(text, color) {
+      const safeColor = this.normalizeOutputColor(color);
+      const lines = String(text == null ? "" : text).split(/\r?\n/);
+      for (const line of lines) this.outputLines.push({ text: line, color: safeColor });
+      this.renderOutput();
+    }
+
+    normalizeOutputColor(color) {
+      const colors = {
+        white: "#ffffff",
+        cyan: "#00ffff",
+        magenta: "#ff00ff",
+        blue: "#4287ff",
+        red: "#ff4d4d",
+        yellow: "#ffff00",
+        green: "#39d353"
+      };
+      return colors[String(color || "white").toLowerCase()] || colors.white;
+    }
+
+    renderOutput() {
       if (!this.outputElement || typeof document === "undefined") return;
-      const line = document.createElement("div");
-      line.textContent = text;
-      this.outputElement.appendChild(line);
+      this.outputElement.textContent = "";
+      for (const item of this.outputLines) {
+        const line = document.createElement("div");
+        line.textContent = item.text;
+        line.style.color = this.normalizeOutputColor(item.color);
+        this.outputElement.appendChild(line);
+      }
       this.outputElement.scrollTop = this.outputElement.scrollHeight;
     }
 
