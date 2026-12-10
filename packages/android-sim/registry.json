@@ -1,0 +1,7 @@
+{
+  "name": "Android Simulator",
+  "desc": "Launches a standalone simulated Android phone in a new browser window.",
+  "id": "android-sim",
+  "main": "main.js",
+  "version": "1.0.0"
+}
