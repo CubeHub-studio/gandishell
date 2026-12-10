@@ -108,6 +108,15 @@
           },
           "---",
           {
+            opcode: "installPluginBlock",
+            blockType: BlockType.COMMAND,
+            text: "install plugin from [SOURCE] [VALUE]",
+            arguments: {
+              SOURCE: { type: ArgumentType.STRING, menu: "pluginSources", defaultValue: "library" },
+              VALUE: { type: ArgumentType.STRING, defaultValue: "textkit" }
+            }
+          },
+          {
             opcode: "runCommand",
             blockType: BlockType.COMMAND,
             text: "run terminal command [COMMAND]",
@@ -160,6 +169,13 @@
           }
         ],
         menus: {
+          pluginSources: {
+            acceptReporters: false,
+            items: [
+              { text: "default library", value: "library" },
+              { text: "URL", value: "url" }
+            ]
+          },
           outputColors: {
             acceptReporters: false,
             items: ["white", "cyan", "magenta", "blue", "red", "yellow", "green"]
@@ -244,6 +260,43 @@
       if (this.outputLines.length > 2000) this.outputLines.splice(0, this.outputLines.length - 2000);
       this.lastOutput = text;
       this.renderOutput();
+    }
+
+    async installPluginBlock(args) {
+      const source = String(args.SOURCE || "library").toLowerCase();
+      const value = String(args.VALUE == null ? "" : args.VALUE).trim();
+      let registryURL = "";
+      if (!value) {
+        this.lastOutput = "Enter a package ID or registry.json URL.";
+        this.writeOutput(this.lastOutput, "red");
+        return;
+      }
+      if (source === "library") {
+        const id = value.toLowerCase();
+        if (!/^[a-z0-9_-]+$/.test(id)) {
+          this.lastOutput = "Invalid package ID. Use letters, numbers, hyphens, or underscores.";
+          this.writeOutput(this.lastOutput, "red");
+          return;
+        }
+        registryURL = this.getBuiltinPackageRegistry(id);
+      } else if (source === "url") {
+        registryURL = value;
+      } else {
+        this.lastOutput = "Unknown plugin source.";
+        this.writeOutput(this.lastOutput, "red");
+        return;
+      }
+
+      this.lastOutput = "Installing plugin from " + (source === "library" ? "the default library: " + value : registryURL);
+      this.writeOutput(this.lastOutput, "cyan");
+      try {
+        const manifest = await this.installPackageFromRegistry(registryURL, new Set(), false);
+        this.lastOutput = "Installed package: " + manifest.id + " (" + manifest.name + ")";
+        this.writeOutput(this.lastOutput, "green");
+      } catch (error) {
+        this.lastOutput = "Plugin install failed: " + error.message;
+        this.writeOutput(this.lastOutput, "red");
+      }
     }
 
     runCommand(args) {
