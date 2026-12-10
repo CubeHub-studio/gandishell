@@ -2,7 +2,7 @@
   "use strict";
 
   const { BlockType, ArgumentType, extensions } = Scratch;
-  const VERSION = "1.2.0";
+  const VERSION = "1.3.0";
 
   class GandiShell {
     constructor() {
@@ -12,6 +12,7 @@
       this.variables = Object.create(null);
       this.customCommands = Object.create(null);
       this.pluginCommands = Object.create(null);
+      this.pluginBlocks = Object.create(null);
       this.installedPlugins = Object.create(null);
       this.pluginStorageKey = "gandiShell.installedPlugins.v1";
       this.restoreInstalledPlugins();
@@ -31,6 +32,7 @@
 
     getInfo() {
       return {
+        isDynamic: true,
         id: "gandiShell",
         name: "GandiShell",
         color1: "#26364A",
@@ -166,7 +168,8 @@
             opcode: "getVersion",
             blockType: BlockType.REPORTER,
             text: "GandiShell version"
-          }
+          },
+          ...Object.values(this.pluginBlocks).map((item) => item.definition)
         ],
         menus: {
           pluginSources: {
@@ -618,12 +621,15 @@
           if (requested) {
             if (descriptions[requested]) return requested + " — " + descriptions[requested];
             if (Object.prototype.hasOwnProperty.call(this.customCommands, requested)) return requested + " — " + this.customCommands[requested];
+            if (Object.prototype.hasOwnProperty.call(this.pluginCommands, requested)) return requested + " — " + (this.pluginCommands[requested].description || "Plugin command");
             return "No help found for: " + requested;
           }
           const builtins = Object.keys(descriptions).map((name) => name.padEnd(12, " ") + descriptions[name]);
           const custom = Object.keys(this.customCommands).sort().map((name) => name.padEnd(12, " ") + this.customCommands[name]);
+          const plugins = Object.keys(this.pluginCommands).sort().map((name) => name.padEnd(12, " ") + (this.pluginCommands[name].description || "Plugin command") + " [" + this.pluginCommands[name].packageId + "]");
           return ["GandiShell " + VERSION + " — available commands", ...builtins,
             ...(custom.length ? ["", "Custom commands:", ...custom] : []),
+            ...(plugins.length ? ["", "Plugin commands:", ...plugins] : []),
             "", "Use help <command> for details."].join("\n");
         }
 
@@ -745,6 +751,26 @@
       }
     }
 
+    runRegisteredPluginBlock(args, util, opcode) {
+      const item = this.pluginBlocks[opcode];
+      if (!item || typeof item.handler !== "function") return "";
+      try {
+        return item.handler(args || {}, util, this.createPluginAPI(item.packageId));
+      } catch (error) {
+        this.writeOutput("Plugin block error: " + error.message, "red");
+        return "";
+      }
+    }
+
+    refreshPluginBlocks() {
+      const runtime = Scratch.runtime || (Scratch.vm && Scratch.vm.runtime);
+      if (runtime && typeof runtime.requestToolboxExtensionsUpdate === "function") {
+        runtime.requestToolboxExtensionsUpdate();
+      } else if (Scratch.vm && Scratch.vm.extensionManager && typeof Scratch.vm.extensionManager.refreshBlocks === "function") {
+        Scratch.vm.extensionManager.refreshBlocks("gandiShell");
+      }
+    }
+
     getBuiltinPackageRegistry(id) {
       return new URL("packages/" + encodeURIComponent(id) + "/registry.json", "https://cubehub-studio.github.io/gandishell/").href;
     }
@@ -770,15 +796,16 @@
       } catch (_) { this.writeOutput("Warning: saved plugin data could not be loaded."); }
     }
 
-    createPluginAPI(packageId, staging) {
+    createPluginAPI(packageId, staging, blockStaging) {
       const shell = this;
       const commands = staging || this.pluginCommands;
+      const blocks = blockStaging || this.pluginBlocks;
+      const reserved = ["help","echo","clear","cls","version","time","date","history","set","get","vars","unset","clearvars","calc","upper","lower","reverse","length","random","whoami","uptime","pwd","colors","plugin"];
       return Object.freeze({
         package: packageId,
         version: VERSION,
         registerCommand(name, description, handler) {
           const key = String(name || "").trim().toLowerCase();
-          const reserved = ["help","echo","clear","cls","version","time","date","history","set","get","vars","unset","clearvars","calc","upper","lower","reverse","length","random","whoami","uptime","pwd","colors","plugin"];
           if (!/^[a-z0-9_-]+$/.test(key)) throw new Error("Invalid command name.");
           if (reserved.includes(key) || Object.prototype.hasOwnProperty.call(shell.customCommands, key)) throw new Error("Command name is reserved or already in use: " + key);
           if (typeof handler !== "function") throw new Error("Command handler must be a function.");
@@ -788,6 +815,24 @@
         unregisterCommand(name) {
           const key = String(name || "").trim().toLowerCase();
           if (commands[key] && commands[key].packageId === packageId) delete commands[key];
+        },
+        registerBlock(opcode, definition, handler) {
+          const key = String(opcode || "").trim().toLowerCase();
+          if (!/^[a-z0-9_-]+$/.test(key)) throw new Error("Invalid block opcode.");
+          if (!definition || typeof definition !== "object" || Array.isArray(definition)) throw new Error("Block definition must be an object.");
+          if (typeof handler !== "function") throw new Error("Block handler must be a function.");
+          const type = String(definition.blockType || "").toLowerCase();
+          if (!["command", "reporter", "boolean"].includes(type)) throw new Error("blockType must be command, reporter, or boolean.");
+          if (typeof definition.text !== "string" || !definition.text.trim()) throw new Error("Block text is required.");
+          const fullOpcode = "plugin_" + packageId.replace(/[^a-z0-9_]/g, "_") + "_" + key;
+          const blockTypes = { command: BlockType.COMMAND, reporter: BlockType.REPORTER, boolean: BlockType.BOOLEAN };
+          const publicDefinition = Object.assign({}, definition, { opcode: fullOpcode, blockType: blockTypes[type] });
+          delete publicDefinition.handler;
+          blocks[fullOpcode] = { packageId, definition: publicDefinition, handler };
+        },
+        unregisterBlock(opcode) {
+          const key = "plugin_" + packageId.replace(/[^a-z0-9_]/g, "_") + "_" + String(opcode || "").trim().toLowerCase();
+          if (blocks[key] && blocks[key].packageId === packageId) delete blocks[key];
         },
         print(value, color) { shell.writeOutput(String(value == null ? "" : value), color || "white"); },
         get(name) { return Object.prototype.hasOwnProperty.call(shell.variables, name) ? shell.variables[name] : undefined; },
@@ -818,7 +863,9 @@
         if (!this.installedPlugins[id]) return "Package is not installed: " + id;
         delete this.installedPlugins[id];
         for (const key of Object.keys(this.pluginCommands)) if (this.pluginCommands[key].packageId === id) delete this.pluginCommands[key];
+        for (const key of Object.keys(this.pluginBlocks)) if (this.pluginBlocks[key].packageId === id) delete this.pluginBlocks[key];
         this.saveInstalledPlugins();
+        this.refreshPluginBlocks();
         return "Purged package: " + id;
       }
       if (action === "upgrade") {
@@ -880,15 +927,20 @@
       if (!mainResponse.ok) throw new Error("main.js request failed with HTTP " + mainResponse.status + ".");
       const source = await mainResponse.text();
       const staged = Object.create(null);
+      const stagedBlocks = Object.create(null);
       try {
         const run = new Function("api", '"use strict";\n' + source + "\n//# sourceURL=" + mainURL);
-        await run(this.createPluginAPI(id, staged));
+        await run(this.createPluginAPI(id, staged, stagedBlocks));
       } catch (error) { throw new Error("main.js failed: " + error.message); }
+      for (const key of Object.keys(staged)) if (this.pluginCommands[key] && this.pluginCommands[key].packageId !== id) throw new Error("Command already supplied by another plugin: " + key);
       for (const key of Object.keys(this.pluginCommands)) if (this.pluginCommands[key].packageId === id) delete this.pluginCommands[key];
-      for (const key of Object.keys(staged)) if (this.pluginCommands[key]) throw new Error("Command already supplied by another plugin: " + key);
+      for (const key of Object.keys(this.pluginBlocks)) if (this.pluginBlocks[key].packageId === id) delete this.pluginBlocks[key];
       Object.assign(this.pluginCommands, staged);
+      Object.assign(this.pluginBlocks, stagedBlocks);
+      for (const opcode of Object.keys(stagedBlocks)) this[opcode] = (args, util) => this.runRegisteredPluginBlock(args, util, opcode);
       this.installedPlugins[id] = { id, name: manifest.name, desc: String(manifest.desc || ""), version: String(manifest.version || "unversioned"), registryURL: manifestURL, installedAt: Date.now() };
       this.saveInstalledPlugins();
+      this.refreshPluginBlocks();
       return manifest;
     }
 
